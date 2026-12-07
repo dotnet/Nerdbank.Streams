@@ -387,7 +387,7 @@ export abstract class MultiplexingStream implements IDisposableObservable {
 		this._completionSource.resolve()
 
 		this.formatter.end()
-		;[this.locallyOfferedOpenChannels, this.remotelyOfferedOpenChannels].forEach(cb => {
+		;[this.locallyOfferedOpenChannels, this.remotelyOfferedOpenChannels, this.seededOpenChannels].forEach(cb => {
 			for (const channelId in cb) {
 				if (cb.hasOwnProperty(channelId)) {
 					const channel = cb[channelId]
@@ -550,7 +550,12 @@ export class MultiplexingStreamClass extends MultiplexingStream {
 
 		// Initiate reading from the transport stream. This will not end until the stream does, or we're disposed.
 		// If reading the stream fails, we'll dispose ourselves.
-		this.readFromStream(this.disposalToken).catch(err => this._completionSource.reject(err))
+		this.readFromStream(this.disposalToken).catch(err => {
+			this._completionSource.reject(err)
+			if (!this.isDisposed) {
+				this.disposeCore(true)
+			}
+		})
 	}
 
 	get backpressureSupportEnabled(): boolean {
