@@ -6,7 +6,7 @@
     <CentralPackageTransitivePinningEnabled>true</CentralPackageTransitivePinningEnabled>
     <MicrosoftTestingPlatformVersion>2.5.3</MicrosoftTestingPlatformVersion>
     <BenchmarkDotNetVersion>0.15.8</BenchmarkDotNetVersion>
-    <AspNetCoreVersion>2.3.14</AspNetCoreVersion>
+    <AspNetCoreVersion>2.3.15</AspNetCoreVersion>
     <VSThreadingVersion>18.12.1</VSThreadingVersion>
   </PropertyGroup>
   <ItemGroup>
