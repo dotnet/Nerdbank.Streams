@@ -7,7 +7,7 @@
     <MicrosoftTestingPlatformVersion>2.5.3</MicrosoftTestingPlatformVersion>
     <BenchmarkDotNetVersion>0.15.8</BenchmarkDotNetVersion>
     <AspNetCoreVersion>2.3.15</AspNetCoreVersion>
-    <VSThreadingVersion>18.12.1</VSThreadingVersion>
+    <VSThreadingVersion>18.13.4</VSThreadingVersion>
   </PropertyGroup>
   <ItemGroup>
     <!-- Put repo-specific PackageVersion items in this group. -->
