@@ -1,10 +1,9 @@
 import { OfferParameters } from './OfferParameters'
 import { AcceptanceParameters } from './AcceptanceParameters'
 import { MultiplexingStream } from './MultiplexingStream'
-import { getBufferFrom, writeAsync } from './Utilities'
+import { getBufferFrom, readAsync, writeAsync } from './Utilities'
 import CancellationToken from 'cancellationtoken'
 import * as msgpack from 'msgpack-lite'
-import { Deferred } from './Deferred'
 import { FrameHeader } from './FrameHeader'
 import { ControlCode } from './ControlCode'
 import { ChannelSource } from './QualifiedChannelId'
@@ -186,12 +185,25 @@ export class MultiplexingStreamV1Formatter extends MultiplexingStreamFormatter {
 export class MultiplexingStreamV2Formatter extends MultiplexingStreamFormatter {
 	private static readonly protocolVersion: Version = { major: 2, minor: 0 }
 	private readonly reader: msgpack.DecodeStream
+	private readError?: Error
 	protected readonly writer: NodeJS.WritableStream
 
 	constructor(stream: NodeJS.ReadWriteStream) {
 		super()
 		this.reader = msgpack.createDecodeStream()
 		stream.pipe(this.reader)
+
+		// pipe() forwards 'end', but a destroyed transport may only emit 'error' and/or 'close'.
+		const endReader = () => {
+			if (!this.reader.writableEnded) {
+				this.reader.end()
+			}
+		}
+		stream.once('close', endReader)
+		stream.once('error', (error: Error) => {
+			this.readError = error
+			endReader()
+		})
 
 		this.writer = stream
 	}
@@ -325,31 +337,12 @@ export class MultiplexingStreamV2Formatter extends MultiplexingStreamFormatter {
 	}
 
 	protected async readMessagePackAsync(cancellationToken: CancellationToken): Promise<{} | [] | null> {
-		const streamEnded = new Deferred<void>()
-		while (true) {
-			const readObject = this.reader.read()
-			if (readObject === null) {
-				const bytesAvailable = new Deferred<void>()
-				const bytesAvailableCallback = bytesAvailable.resolve.bind(bytesAvailable)
-				const streamEndedCallback = streamEnded.resolve.bind(streamEnded)
-
-				this.reader.once('readable', bytesAvailableCallback)
-				this.reader.once('end', streamEndedCallback)
-				const endPromise = Promise.race([bytesAvailable.promise, streamEnded.promise])
-				await (cancellationToken ? cancellationToken.racePromise(endPromise) : endPromise)
-
-				this.reader.removeListener('readable', bytesAvailableCallback)
-				this.reader.removeListener('end', streamEndedCallback)
-
-				if (bytesAvailable.isCompleted) {
-					continue
-				}
-
-				return null
-			}
-
-			return readObject
+		const message = await readAsync(this.reader, cancellationToken)
+		if (message === null && this.readError) {
+			throw this.readError
 		}
+
+		return message
 	}
 }
 

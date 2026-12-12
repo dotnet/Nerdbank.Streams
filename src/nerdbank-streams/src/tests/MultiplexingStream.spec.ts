@@ -486,3 +486,40 @@ it('highWatermark threshold does not clog', async () => {
 function nextTickAsync() {
 	return new Promise<void>(resolve => nextTick(() => resolve()))
 }
+
+describe.each([1, 2, 3])('MultiplexingStream v%i transport termination', protocolMajorVersion => {
+	it.each([false, true])('completes channels when the transport is destroyed (with error: %s)', async withError => {
+		const underlyingPair = FullDuplexStream.CreatePair()
+		const options = { protocolMajorVersion, seededChannels: protocolMajorVersion === 3 ? [{}] : undefined }
+		const [local, remote] = await Promise.all([
+			MultiplexingStream.CreateAsync(underlyingPair.first, options),
+			MultiplexingStream.CreateAsync(underlyingPair.second, options),
+		])
+
+		try {
+			const [offered] = await Promise.all([local.offerChannelAsync('test'), remote.acceptChannelAsync('test')])
+			const [, remotelyOffered] = await Promise.all([remote.offerChannelAsync('other'), local.acceptChannelAsync('other')])
+			const channels = [offered, remotelyOffered]
+			if (protocolMajorVersion === 3) {
+				channels.push(local.acceptChannel(0))
+			}
+
+			// Observe rejection before destroying the transport, but keep timeout failures distinct.
+			const completion = local.completion.then(
+				() => undefined,
+				err => err
+			)
+			const error = withError ? new Error('Connection reset') : undefined
+			underlyingPair.first.destroy(error)
+
+			expect(await timeout(completion, 1000)).toBe(error)
+			expect(underlyingPair.first.readableEnded).toBe(false)
+			expect(local.isDisposed).toBe(true)
+			await timeout(Promise.all(channels.map(channel => channel.completion)), 1000)
+			expect(channels.every(channel => channel.isDisposed)).toBe(true)
+		} finally {
+			local.dispose()
+			remote.dispose()
+		}
+	})
+})
