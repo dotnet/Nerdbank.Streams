@@ -1,4 +1,4 @@
-﻿// Copyright (c) Andrew Arnott. All rights reserved.
+// Copyright (c) Andrew Arnott. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 #pragma warning disable VSTHRD003 // Avoid awaiting foreign Tasks -- We always use .ConfigureAwait(false).
@@ -966,8 +966,9 @@ namespace Nerdbank.Streams
                         long pauseThreshold = this.WindowAutoTuningEnabled
                             ? this.MultiplexingStream.maxChannelReceivingWindowSize
                             : this.localWindowSize.Value;
+                        long pauseWriterThreshold = pauseThreshold == long.MaxValue ? long.MaxValue : pauseThreshold + 1;
                         Pipe? readerRelay = this.BackpressureSupportEnabled
-                            ? new Pipe(new PipeOptions(pauseWriterThreshold: pauseThreshold + 1, resumeWriterThreshold: pauseThreshold)) // +1 prevents pause when remote window is exactly filled
+                            ? new Pipe(new PipeOptions(pauseWriterThreshold: pauseWriterThreshold, resumeWriterThreshold: pauseThreshold)) // +1 prevents pause when remote window is exactly filled
                             : new Pipe();
                         this.mxStreamIOReader = writerRelay.Reader;
                         this.mxStreamIOWriter = readerRelay.Writer;

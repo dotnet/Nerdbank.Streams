@@ -1075,8 +1075,13 @@ namespace Nerdbank.Streams
 
         private void OnOfferAccepted(FrameHeader header, ReadOnlySequence<byte> payloadBuffer)
         {
-            Channel.AcceptanceParameters acceptanceParameters = this.formatter.DeserializeAcceptanceParameters(payloadBuffer);
             QualifiedChannelId channelId = header.RequiredChannelId;
+            if (channelId.Source != ChannelSource.Local)
+            {
+                throw new MultiplexingProtocolException($"Remote party sent {ControlCode.OfferAccepted} for channel {channelId} with invalid source {channelId.Source}.");
+            }
+
+            Channel.AcceptanceParameters acceptanceParameters = this.formatter.DeserializeAcceptanceParameters(payloadBuffer);
             Channel? channel;
             lock (this.syncObject)
             {
@@ -1189,6 +1194,11 @@ namespace Nerdbank.Streams
 
         private void OnOffer(QualifiedChannelId channelId, ReadOnlySequence<byte> payloadBuffer)
         {
+            if (channelId.Source != ChannelSource.Remote)
+            {
+                throw new MultiplexingProtocolException($"Remote party offered channel {channelId} with invalid source {channelId.Source}.");
+            }
+
             Channel.OfferParameters? offerParameters = this.formatter.DeserializeOfferParameters(payloadBuffer);
 
             var channel = new Channel(this, channelId, offerParameters);
@@ -1196,6 +1206,11 @@ namespace Nerdbank.Streams
             ChannelOptions? options = DefaultChannelOptions;
             lock (this.syncObject)
             {
+                if (this.openChannels.ContainsKey(channelId))
+                {
+                    throw new MultiplexingProtocolException($"Remote party offered duplicate channel ID {channelId}.");
+                }
+
                 if (this.acceptingChannels.TryGetValue(offerParameters.Name, out Queue<TaskCompletionSource<Channel>>? acceptingChannels))
                 {
                     while (acceptingChannels.Count > 0)
