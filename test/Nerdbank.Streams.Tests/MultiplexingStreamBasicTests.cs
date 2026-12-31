@@ -1,4 +1,4 @@
-// Copyright (c) Andrew Arnott. All rights reserved.
+﻿// Copyright (c) Andrew Arnott. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 using System.IO.Pipelines;
@@ -37,7 +37,7 @@ public class MultiplexingStreamBasicTests : TestBase
         await Assert.ThrowsAsync<ArgumentException>(() => MultiplexingStream.CreateAsync(writeOnlyStreamMock, this.TimeoutToken)).WithCancellation(this.TimeoutToken);
     }
 
-    [Fact]
+    [Test]
     public async Task ChannelWriterSemaphore_IsNotDoubleReleasedOnContentAndCompletion()
     {
         (Stream stream1, Stream stream2) = FullDuplexStream.CreatePair();
@@ -102,7 +102,7 @@ public class MultiplexingStreamBasicTests : TestBase
         Assert.Equal(1, semaphore.CurrentCount);
     }
 
-    [Fact]
+    [Test]
     public async Task ChannelWriterSemaphore_IsHeldWhileOnContentAsyncFlushes()
     {
         (Stream stream1, Stream stream2) = FullDuplexStream.CreatePair();
