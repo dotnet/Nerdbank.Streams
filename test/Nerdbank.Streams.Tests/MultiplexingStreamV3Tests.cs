@@ -203,38 +203,38 @@ public class MultiplexingStreamV3Tests : MultiplexingStreamV2Tests
 
     private static byte[] SerializeOfferPayload(string name, long remoteWindowSize)
     {
-        var buffer = new ArrayBufferWriter<byte>();
+        using var buffer = new Sequence<byte>();
         var writer = new MessagePackWriter(buffer);
         writer.WriteArrayHeader(2);
         writer.Write(name);
         writer.Write(remoteWindowSize);
         writer.Flush();
-        return buffer.WrittenSpan.ToArray();
+        return buffer.AsReadOnlySequence.ToArray();
     }
 
     private static byte[] SerializeAcceptancePayload(long remoteWindowSize)
     {
-        var buffer = new ArrayBufferWriter<byte>();
+        using var buffer = new Sequence<byte>();
         var writer = new MessagePackWriter(buffer);
         writer.WriteArrayHeader(1);
         writer.Write(remoteWindowSize);
         writer.Flush();
-        return buffer.WrittenSpan.ToArray();
+        return buffer.AsReadOnlySequence.ToArray();
     }
 
     private static byte[] SerializeWindowSizePayload(long windowSize)
     {
-        var buffer = new ArrayBufferWriter<byte>();
+        using var buffer = new Sequence<byte>();
         var writer = new MessagePackWriter(buffer);
         writer.WriteArrayHeader(1);
         writer.Write(windowSize);
         writer.Flush();
-        return buffer.WrittenSpan.ToArray();
+        return buffer.AsReadOnlySequence.ToArray();
     }
 
     private static async Task WriteRawV3FrameAsync(Stream target, int controlCode, ulong channelId, sbyte channelSource, byte[] payload)
     {
-        var buffer = new ArrayBufferWriter<byte>();
+        using var buffer = new Sequence<byte>();
         var writer = new MessagePackWriter(buffer);
         writer.WriteArrayHeader(payload.Length > 0 ? 4 : 3);
         writer.Write(controlCode);
@@ -246,7 +246,8 @@ public class MultiplexingStreamV3Tests : MultiplexingStreamV2Tests
         }
 
         writer.Flush();
-        await target.WriteAsync(buffer.WrittenMemory);
+        byte[] bytes = buffer.AsReadOnlySequence.ToArray();
+        await target.WriteAsync(bytes, 0, bytes.Length);
         await target.FlushAsync();
     }
 }
