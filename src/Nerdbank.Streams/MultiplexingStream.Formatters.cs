@@ -1,4 +1,4 @@
-﻿// Copyright (c) Andrew Arnott. All rights reserved.
+// Copyright (c) Andrew Arnott. All rights reserved.
 // Licensed under the MIT license. See LICENSE file in the project root for full license information.
 
 namespace Nerdbank.Streams
@@ -117,7 +117,16 @@ namespace Nerdbank.Streams
             /// </summary>
             /// <param name="payload">The payload to deserialize.</param>
             /// <returns>The new (absolute) size of the receiving window.</returns>
-            internal virtual long DeserializeWindowSize(ReadOnlySequence<byte> payload) => this.DeserializeContentProcessed(payload);
+            internal virtual long DeserializeWindowSize(ReadOnlySequence<byte> payload)
+            {
+                long windowSize = this.DeserializeContentProcessed(payload);
+                if (windowSize <= 0)
+                {
+                    throw new MultiplexingProtocolException($"Invalid window size {windowSize}.");
+                }
+
+                return windowSize;
+            }
 
             protected static bool IsOdd(ReadOnlySpan<byte> localRandomBuffer, ReadOnlySpan<byte> remoteRandomBuffer)
             {
@@ -586,7 +595,12 @@ namespace Nerdbank.Streams
             internal override long DeserializeContentProcessed(ReadOnlySequence<byte> payload)
             {
                 var reader = new MessagePackReader(payload);
-                reader.ReadArrayHeader();
+                int elementsCount = reader.ReadArrayHeader();
+                if (elementsCount < 1)
+                {
+                    throw new MultiplexingProtocolException("Insufficient elements in content processed payload.");
+                }
+
                 return reader.ReadInt64();
             }
 
@@ -620,6 +634,10 @@ namespace Nerdbank.Streams
                 if (elementsCount > 1)
                 {
                     remoteWindowSize = reader.ReadInt64();
+                    if (remoteWindowSize <= 0)
+                    {
+                        throw new MultiplexingProtocolException($"Invalid remote window size {remoteWindowSize}.");
+                    }
                 }
 
                 return new Channel.OfferParameters(name ?? string.Empty, remoteWindowSize);
@@ -653,6 +671,10 @@ namespace Nerdbank.Streams
                 if (elementsCount > 0)
                 {
                     remoteWindowSize = reader.ReadInt64();
+                    if (remoteWindowSize <= 0)
+                    {
+                        throw new MultiplexingProtocolException($"Invalid remote window size {remoteWindowSize}.");
+                    }
                 }
 
                 return new Channel.AcceptanceParameters(remoteWindowSize);
@@ -813,9 +835,14 @@ namespace Nerdbank.Streams
                             throw new MultiplexingProtocolException("Not enough elements in frame header.");
                         }
 
-                        header.ChannelId = new QualifiedChannelId(
-                            reader.ReadUInt64(),
-                            (ChannelSource)reader.ReadSByte());
+                        ulong channelId = reader.ReadUInt64();
+                        ChannelSource source = (ChannelSource)reader.ReadSByte();
+                        if (source is not (ChannelSource.Local or ChannelSource.Remote or ChannelSource.Seeded))
+                        {
+                            throw new MultiplexingProtocolException($"Invalid channel source {(sbyte)source}.");
+                        }
+
+                        header.ChannelId = new QualifiedChannelId(channelId, source);
                     }
 
                     if (headerElementCount > 3)
