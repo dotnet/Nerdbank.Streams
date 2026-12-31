@@ -588,7 +588,7 @@ namespace Nerdbank.Streams
             {
                 try
                 {
-                    PipeWriterRental writerRental = await this.GetReceivedMessagePipeWriterAsync(cancellationToken).ConfigureAwait(false);
+                    using PipeWriterRental writerRental = await this.GetReceivedMessagePipeWriterAsync(cancellationToken).ConfigureAwait(false);
                     if (this.mxStreamIOWriterCompleted.IsSet)
                     {
                         // Someone already completed the writer.
@@ -856,7 +856,7 @@ namespace Nerdbank.Streams
             /// <returns>A <see cref="PipeWriter"/>.</returns>
             private async ValueTask<PipeWriterRental> GetReceivedMessagePipeWriterAsync(CancellationToken cancellationToken = default)
             {
-                using AsyncSemaphore.Releaser releaser = await this.mxStreamIOWriterSemaphore.EnterAsync(cancellationToken).ConfigureAwait(false);
+                AsyncSemaphore.Releaser releaser = await this.mxStreamIOWriterSemaphore.EnterAsync(cancellationToken).ConfigureAwait(false);
                 try
                 {
                     lock (this.SyncObject)
